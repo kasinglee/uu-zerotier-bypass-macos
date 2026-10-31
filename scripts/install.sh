@@ -5,8 +5,18 @@ set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 config_path=${1:-"$repo_dir/config.json"}
 [ -f "$config_path" ] || { echo 'Edit the config.json supplied with this repository first.' >&2; exit 1; }
-/usr/bin/python3 "$repo_dir/filter.py" --config "$config_path" --check-config
-/usr/bin/python3 - "$config_path" <<'PY'
+# Prefer a concrete Apple interpreter; /usr/bin/python3 is an xcrun shim
+# and can stop working after Xcode selection/license changes.
+python_bin=''
+for candidate in /Library/Developer/CommandLineTools/usr/bin/python3 /usr/bin/python3; do
+    if [ -x "$candidate" ] && "$candidate" -c 'import ctypes, fcntl, json, plistlib' >/dev/null 2>&1; then
+        python_bin="$candidate"
+        break
+    fi
+done
+[ -n "$python_bin" ] || { echo 'No working Apple Python 3 found. Install/repair Command Line Tools first.' >&2; exit 1; }
+"$python_bin" "$repo_dir/filter.py" --config "$config_path" --check-config
+"$python_bin" - "$config_path" <<'PY'
 import json,sys
 from pathlib import Path
 c=json.loads(Path(sys.argv[1]).read_text())
@@ -25,11 +35,11 @@ fi
 /usr/bin/install -d -o root -g wheel -m 700 '/Library/Logs/UUZeroTierIsolation'
 /usr/bin/install -o root -g wheel -m 644 "$repo_dir/filter.py" "$app_dir/filter.py"
 /usr/bin/install -o root -g wheel -m 600 "$config_path" "$app_dir/config.json"
-/usr/bin/python3 - "$plist" <<'PY'
+"$python_bin" - "$plist" "$python_bin" <<'PY'
 import plistlib,sys
 from pathlib import Path
 config={'Label':'local.uu-zerotier-isolation',
-'ProgramArguments':['/usr/bin/python3','/Library/Application Support/UUZeroTierIsolation/filter.py'],
+'ProgramArguments':[sys.argv[2],'/Library/Application Support/UUZeroTierIsolation/filter.py'],
 'RunAtLoad':True,'KeepAlive':True,'ThrottleInterval':30,'ProcessType':'Background',
 'Nice':10,'LowPriorityIO':True,'ExitTimeOut':15,'StandardOutPath':'/dev/null',
 'StandardErrorPath':'/Library/Logs/UUZeroTierIsolation/launchd-error.log'}

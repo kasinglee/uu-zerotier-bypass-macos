@@ -109,3 +109,7 @@ MIT。详见 [LICENSE](LICENSE)。
 ## 开发检查
 
 在 macOS 上运行 `python3 -m unittest discover -s tests -v`。回归用例覆盖应用通过 VIF 地址连接 ZeroTier 对端的场景，以及公共网络连接、非 UU 进程不会被收集的情况。
+
+## 服务无法启动：Xcode 许可错误
+
+如果状态显示 `spawn scheduled`、退出码 `69`，且日志提示 Xcode license，可能是 `/usr/bin/python3` 的工具分发入口被 Xcode 配置挡住。安装脚本现在优先检查 Command Line Tools 的具体 Python 路径，并将可用路径写入启动项；不会自动接受 Xcode 协议。更新后重新安装即可。
