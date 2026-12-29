@@ -110,6 +110,12 @@ MIT。详见 [LICENSE](LICENSE)。
 
 在 macOS 上运行 `python3 -m unittest discover -s tests -v`。回归用例覆盖应用通过 VIF 地址连接 ZeroTier 对端的场景，以及公共网络连接、非 UU 进程不会被收集的情况。
 
+## PF 规则顺序导致服务反复退出
+
+如果服务反复重启，先查看 `events.log`。出现 `Rules must be in order` 时，检查 `sudo pfctl -sr` 的输出。旧版会把隔离规则放在系统的 `scrub-anchor` 前面，导致 PF 拒绝加载。新版保留系统的包规范化规则顺序，并在第一条过滤规则前插入隔离规则。
+
+从旧版升级时，先确认本机配置已保存，再用新版安装脚本和自己的配置文件重新安装。仅更新仓库不会替换正在运行的服务。运行 `sudo ./scripts/control.sh status` 确认状态为 `running`，然后在 UU 连接期间查看规则命中计数。
+
 ## 服务无法启动：Xcode 许可错误
 
 如果状态显示 `spawn scheduled`、退出码 `69`，且日志提示 Xcode license，可能是 `/usr/bin/python3` 的工具分发入口被 Xcode 配置挡住。安装脚本现在优先检查 Command Line Tools 的具体 Python 路径，并将可用路径写入启动项；不会自动接受 Xcode 协议。更新后重新安装即可。

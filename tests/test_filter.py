@@ -38,5 +38,19 @@ class ProxyFlowRegression(unittest.TestCase):
     def test_inactive_interface_installs_no_block_rules(self):
         self.assertEqual(mod.build_rules(None, {'TCP': {55001}, 'UDP': set(), 'remote_endpoints': set()}), '\n')
 
+class AnchorOrderingRegression(unittest.TestCase):
+    def test_normalization_stays_before_filter_anchor(self):
+        original = 'scrub-anchor "com.apple/*" all fragment reassemble\nanchor "com.apple/*" all\n'
+        self.assertEqual(mod.attach_anchor(original),
+                         'scrub-anchor "com.apple/*" all fragment reassemble\n' + mod.ROOT_LINE + '\nanchor "com.apple/*" all\n')
+
+    def test_anchor_precedes_existing_pass(self):
+        self.assertEqual(mod.attach_anchor('pass quick all\n'), mod.ROOT_LINE + '\npass quick all\n')
+
+    def test_normalization_only_and_empty_rules(self):
+        self.assertEqual(mod.attach_anchor(''), mod.ROOT_LINE + '\n')
+        original = 'scrub-anchor "com.apple/*" all fragment reassemble\n'
+        self.assertEqual(mod.attach_anchor(original), original + mod.ROOT_LINE + '\n')
+
 if __name__ == '__main__':
     unittest.main()

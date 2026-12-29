@@ -40,6 +40,16 @@ def load_root(rules):
     run(['/sbin/pfctl', '-n', '-R', '-f', '-'], rules)
     run(['/sbin/pfctl', '-R', '-f', '-'], rules)
 
+def attach_anchor(rules):
+    """Keep PF normalization before filtering; insert ahead of filter rules."""
+    lines = rules.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if re.match(r'^\s*(anchor|block|pass|antispoof|match)\b', line):
+            lines.insert(index, ROOT_LINE + '\n')
+            return ''.join(lines)
+    prefix = rules + ('\n' if rules and not rules.endswith('\n') else '')
+    return prefix + ROOT_LINE + '\n'
+
 def interface():
     global NETWORK
     NETWORK = None
@@ -191,7 +201,7 @@ def main():
         initial = build_rules(interface(), ports())
         run(['/sbin/pfctl', '-n', '-a', ANCHOR, '-f', '-'], initial)
         run(['/sbin/pfctl', '-a', ANCHOR, '-f', '-'], initial)
-        load_root(ROOT_LINE + '\n' + original)
+        load_root(attach_anchor(original))
         result = run(['/sbin/pfctl', '-E'])
         match = re.search(r'Token\s*:\s*(\d+)', result.stdout + result.stderr)
         if not match:
